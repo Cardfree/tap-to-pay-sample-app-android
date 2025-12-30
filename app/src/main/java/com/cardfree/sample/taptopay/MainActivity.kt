@@ -45,6 +45,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        // Load previous inputs/selected values from cache
+        viewModel.loadFromCache(this)
+
+        // Check for tap to pay response if any
         viewModel.handleDeepLinkResults(intent = intent)
         setContent {
             TapToPaySampleAppTheme {

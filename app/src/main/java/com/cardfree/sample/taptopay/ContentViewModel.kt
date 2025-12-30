@@ -15,7 +15,6 @@ import com.cardfree.sample.taptopay.network.errors.AppError
 import com.cardfree.sample.taptopay.network.models.PaymentSessionRequest
 import com.cardfree.sample.taptopay.network.models.PaymentSessionResponse
 import kotlinx.coroutines.launch
-import java.net.URL
 import java.text.NumberFormat
 import java.util.Locale
 import androidx.core.net.toUri
@@ -35,7 +34,15 @@ enum class ResultCode(val rawValue: String) {
     }
 }
 
+enum class CacheKey(val key: String) {
+    AMOUNT("amount"),
+    STORE_ID("store_id"),
+    ORDER_ID("order_id"),
+    ENVIRONMENT("environment")
+}
+
 class ContentViewModel(private val apiClient: ApiClient) : ViewModel() {
+    private val CACHE_NAME = "input_cache";
 
     // Inputs
     var amount by mutableStateOf("")
@@ -92,6 +99,9 @@ class ContentViewModel(private val apiClient: ApiClient) : ViewModel() {
             isResultError = true
             return
         }
+
+        // Save selected input to cache
+        saveToCache(context)
 
         isLoading = true
         resultText = ""
@@ -214,7 +224,7 @@ class ContentViewModel(private val apiClient: ApiClient) : ViewModel() {
         }
     }
 
-    // MARK: - Validator
+    // Validator
     fun isValidCurrency(input: String): Boolean {
         return try {
             val format = NumberFormat.getNumberInstance(Locale.getDefault())
@@ -224,14 +234,30 @@ class ContentViewModel(private val apiClient: ApiClient) : ViewModel() {
             false
         }
     }
-}
 
-// Helper extension
-fun String.isValidUrl(): Boolean {
-    return try {
-        URL(this)
-        true
-    } catch (_: Exception) {
-        false
+    // Cache
+    fun saveToCache(context: Context) {
+        val prefs = context.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE)
+        with(prefs.edit()) {
+            putString(CacheKey.AMOUNT.key, amount)
+            putString(CacheKey.ORDER_ID.key, orderId)
+            putString(CacheKey.STORE_ID.key, storeId)
+            putString(CacheKey.ENVIRONMENT.key, selectedEnvironment.displayName)
+            apply()
+        }
+    }
+
+    fun loadFromCache(context: Context) {
+        val prefs = context.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE)
+        amount = prefs.getString(CacheKey.AMOUNT.key, "")!!
+        orderId = prefs.getString(CacheKey.ORDER_ID.key, "")!!
+        storeId = prefs.getString(CacheKey.STORE_ID.key, "")!!
+        val envName = prefs.getString(CacheKey.ENVIRONMENT.key, "")!!
+        val environment = AppEnvironment.entries
+            .firstOrNull { it.displayName == envName }
+        if (environment != null) {
+            this.selectedEnvironment = environment
+        }
     }
 }
+
